@@ -159,8 +159,8 @@ const CATS={
  bakery:{n:'Bakeries',one:'Bakery',i:'<path d="M4 12a4 4 0 0 1 4-6h8a4 4 0 0 1 4 6v7H4ZM9 10v4M15 10v4"/>',c:['Bread','Pastries','Cakes','Cookies','Doughnuts','French','Japanese','Chinese']}};
 const icon=c=>`<svg viewBox="0 0 24 24" aria-hidden="true">${CATS[c].i}</svg>`, pin=c=>`<span class="pin" style="background:var(--${c})">${icon(c)}</span>`;
 const LOGO={"Japanese":"🍱","Korean":"🥘","Italian":"🍝","Chinese":"🥢","Noodles":"🍜","French":"🥖","Ramen":"🍥","Izakaya":"🏮","Specialty coffee":"☕","Western":"🍽️","Barbecue":"🍖","Spanish":"💃","Asian fusion":"🎋","Cha chaan teng":"🍳","Dessert":"🍨","Hot pot":"🫕","Cantonese":"🥟","Steak":"🥩","Fusion":"✨","Bistro":"🧑‍🍳","Tapas":"🫒","Asian":"🍚","Taiwanese":"🧋","Burgers":"🍔","Thai":"🌶️","Yakitori":"🍢","Chicken":"🍗","Vietnamese":"🌿","Curry":"🍛","Fine dining":"🥂","Pub":"🍺","European":"🏰","Sushi":"🍣","Takeaway":"🥡","British":"🫖","Vegetarian":"🥦","Southeast Asian":"🌴","Wine":"🍷","Food court":"🏪","Seafood":"🦐","Tonkatsu":"🐷","Singaporean":"🦁","Middle Eastern":"🥙","Nyonya":"🥥","Sandwiches":"🥪","Pizza":"🍕","Nepalese":"🏔️","Grill":"🔥","Mexican":"🌮","Filipino":"🍍","Cakes":"🍰","American":"🌭","Indian":"🫓","Brunch":"🥞","Matcha and tea":"🍵","Work friendly":"💻","Cocktails":"🍸","Craft beer":"🍻","Sake":"🍶","Whisky":"🥃","Rooftop":"🌃","Bar snacks":"🥜","Bread":"🍞","Pastries":"🥐","Cookies":"🍪","Doughnuts":"🍩"},CATLOGO={restaurant:'🍴',cafe:'☕',bar:'🍸',bakery:'🥐'};
-const LOGOS=new Map(Object.entries(LOGO).map(([k,v])=>[k.toLowerCase(),v])),cu=(c,cat)=>LOGOS.get(c.trim().toLowerCase())||CATLOGO[cat]||'🍴';
-const logo=p=>`<span class="logo" aria-hidden="true">${[...new Set(p.cuisines.length?p.cuisines.map(c=>cu(c,p.cat)):[CATLOGO[p.cat]])].join('')}</span> `,named=p=>logo(p)+esc(p.name);
+const LOGOS=new Map(Object.entries(LOGO).map(([k,v])=>[k.toLowerCase(),v])),cuIcon=(c,cat)=>LOGOS.get(c.trim().toLowerCase())||CATLOGO[cat]||'🍴';
+const logo=p=>`<span class="logo" aria-hidden="true">${[...new Set(p.cuisines.length?p.cuisines.map(c=>cuIcon(c,p.cat)):[CATLOGO[p.cat]])].join('')}</span> `,named=p=>logo(p)+esc(p.name);
 const S={pics:[],places:[],coms:[],scores:{},cat:'',cui:'',me:null,edit:true,write:true,pos:null,area:'',near:false,open:null,names:{},loaded:0};
 let db,user,form=null,map,marks,meMark,fitted=false,toastT;
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('resto-'+k)||'';localStorage.setItem('resto-'+k,v)}catch{return ''}};
@@ -205,7 +205,7 @@ function render(){
   $('tabs').innerHTML=[['','All'],...Object.entries(CATS).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-c="${k}" aria-pressed="${S.cat===k}">${n}</button>`).join('');
   const cs=[...new Set(S.places.filter(p=>!S.cat||p.cat===S.cat).flatMap(p=>p.cuisines))].sort();
   if(S.cui&&!cs.includes(S.cui))S.cui='';
-  $('cuis').innerHTML=cs.map(c=>`<button data-u="${esc(c)}" aria-pressed="${S.cui===c}"><span aria-hidden="true">${cu(c,S.cat)}</span> ${esc(c)}</button>`).join('');
+  $('cuis').innerHTML=cs.map(c=>`<button data-u="${esc(c)}" aria-pressed="${S.cui===c}"><span aria-hidden="true">${cuIcon(c,S.cat)}</span> ${esc(c)}</button>`).join('');
   if(none){return}
   const ps=shown();
   $('list').innerHTML=ps.map(p=>{const a=avg(p.id),n=S.coms.filter(c=>c.place===p.id).length,d=dist(p);return `<li><button class="item" data-p="${esc(p.id)}">${pin(p.cat)}<span><b>${named(p)}</b><span class="small">${line(p)}${d<Infinity?' · '+far(d):''}</span><br><span class="tag">${mine(p.id).s==='been'?'Been there':'Want to go'}</span>${p.tags.slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span><span class="score">${a?a.toFixed(1)+' ★':''}<span class="small" style="display:block;font-family:Figtree,system-ui,sans-serif">${n?n+(n>1?' comments':' comment'):''}</span></span></button></li>`}).join('')||'<li style="padding:24px 0"><b>Nothing matches.</b> Try another cuisine, or clear the search.</li>';
@@ -388,7 +388,7 @@ const VIEW={
   $('pBody').innerHTML=`<p class="lead"><span class="big">${done.length}</span> of ${live.length} places tried, in ${ar.filter(a=>a[1][0]).length} of ${ar.length} districts and ${cu.filter(a=>a[1][0]).length} of ${cu.length} cuisines.</p>
   <div class="stamps">${ar.filter((x,i)=>S.allAr||i<12||x[1][0]).map(([n,[a,b]],i)=>`<button class="stamp ${a?'on':''}" style="--r:${(i*37)%23-11}deg" data-a="${esc(n)}" aria-label="${esc(n)}: ${a} of ${b} tried">${esc(n)}<span>${a}/${b}</span></button>`).join('')||'<p>Add an area to your places to collect stamps.</p>'}</div>${ar.length>12&&!S.allAr?'<button id="moreAr" style="margin-top:12px">Show all districts</button>':''}
   ${left.length?`<h3>Saved but never visited</h3><p class="small">Been already? Tap Been to stamp it.</p><ul class="rows">${S.nudge.map(i=>row(left.find(p=>p.id===i),'',S.write?`<button data-b="${esc(i)}">Been</button>`:'')).join('')}</ul><button id="nudge" style="margin-top:12px">Show others</button>`:''}
-  <h3>Cuisines</h3>${cu.slice(0,S.allCu?999:12).map(([n,[a,b]])=>`<div class="meter"><span><span aria-hidden="true">${cu(n)}</span> ${esc(n)}</span><i style="--w:${a/b*100}%"></i><span class="small">${a}/${b}</span></div>`).join('')}${cu.length>12&&!S.allCu?'<button id="moreCu">Show all cuisines</button>':''}
+  <h3>Cuisines</h3>${cu.slice(0,S.allCu?999:12).map(([n,[a,b]])=>`<div class="meter"><span><span aria-hidden="true">${cuIcon(n)}</span> ${esc(n)}</span><i style="--w:${a/b*100}%"></i><span class="small">${a}/${b}</span></div>`).join('')}${cu.length>12&&!S.allCu?'<button id="moreCu">Show all cuisines</button>':''}
   ${last.length?`<h3>Latest stamps</h3><ul class="rows">${last.map(p=>row(p,esc(p.area||CATS[p.cat].one)+' · marked '+new Date(my[p.id].t).toLocaleDateString(undefined,{day:'numeric',month:'short'}))).join('')}</ul>`:''}`}
 };
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -440,7 +440,7 @@ function openForm(p,draft){
 function drawForm(){
   const f=document.activeElement?.dataset?.f;
   $('pCat').innerHTML=Object.entries(CATS).map(([k,c])=>`<button type="button" data-f="c${k}" data-cat="${k}" aria-pressed="${form.cat===k}">${c.one}</button>`).join('');
-  $('pCuis').innerHTML=[...new Set([...CATS[form.cat].c,...form.cuisines])].map(c=>{const on=form.cuisines.includes(c);return `<button type="button" data-f="u${esc(c)}" data-cu="${esc(c)}" aria-pressed="${on}" ${!on&&form.cuisines.length>1?'disabled':''}><span aria-hidden="true">${cu(c,form.cat)}</span> ${esc(c)}</button>`}).join('');
+  $('pCuis').innerHTML=[...new Set([...CATS[form.cat].c,...form.cuisines])].map(c=>{const on=form.cuisines.includes(c);return `<button type="button" data-f="u${esc(c)}" data-cu="${esc(c)}" aria-pressed="${on}" ${!on&&form.cuisines.length>1?'disabled':''}><span aria-hidden="true">${cuIcon(c,form.cat)}</span> ${esc(c)}</button>`}).join('');
   $('pPrice').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-f="p${n}" data-pr="${n}" aria-pressed="${form.price===n}" aria-label="Price level ${n} of 4">${price(n)}</button>`).join('');
   if(f)document.querySelector(`#pForm [data-f="${CSS.escape(f)}"]`)?.focus();
 }
