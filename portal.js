@@ -58,13 +58,24 @@ function draw(){
   el.innerHTML=(own&&wait.length?`<h3>Asking to join</h3><ul class="rows">${wait.map(m=>`<li>${info(m)}<div class="acts2">${sel(m,'commenter','new')}<button class="go" data-ok="${m.id}">Approve</button><button data-no="${m.id}">Decline</button></div></li>`).join('')}</ul>`:'')+
   `<h3>Members</h3><ul class="rows">${on.map(m=>`<li>${info(m)}${m.role==='owner'?'<span class="small">Owner</span>':own?`<div class="acts2">${sel(m,m.role,'role')}<button data-no="${m.id}">Remove</button></div>`:`<span class="small">${ROLES[m.role]}</span>`}</li>`).join('')}</ul>`+
   (own&&out.length?`<h3>No access</h3><ul class="rows">${out.map(m=>`<li>${info(m)}<button data-back="${m.id}">Let back in</button></li>`).join('')}</ul>`:'')+
-  `<div class="chips" style="margin-top:14px">${own?'<button class="go" data-copy="1">Copy link for friends</button>':''}<button data-out="1">Log out</button></div>`;
+  `<div class="chips" style="margin-top:14px">${own?'<button class="go" data-copy="1">Copy link for friends</button><button data-imp="1">Import places</button><input type="file" id="impFile" accept=".json,application/json" hidden>':''}<button data-out="1">Log out</button></div><p class="small" id="impMsg" role="status"></p>`;
   const nav=document.querySelector('#nav [data-v=friends]');nav.innerHTML='Friends'+(own&&wait.length?`<span class="dot" aria-label="${wait.length} asking to join">${wait.length}</span>`:'');
+}
+async function bring(f){
+  const file=f.files[0],m=$('impMsg');f.value='';if(!file)return;
+  try{let o;try{o=JSON.parse(await file.text())}catch{}
+    if(o?.foodmap!==1||!o.places||typeof o.places!=='object'){m.textContent='That isn’t a places file. Choose my-places.json.';return}
+    const all=Object.entries(o.places),rows=all.filter(([id])=>!data.places.has(id)).map(([id,v])=>({id,data:{...v,by:me.id}}));
+    for(let i=0;i<rows.length;i+=100){m.textContent=`Importing ${Math.min(i+100,rows.length)} of ${rows.length}…`;bad(await sb.from('places').insert(rows.slice(i,i+100)))}
+    await pull('places');$('impMsg').textContent=`Imported ${rows.length} places.`+(all.length>rows.length?` ${all.length-rows.length} were already here.`:'');
+  }catch(x){console.error(x);await pull('places').catch(()=>{});$('impMsg').textContent='The import stopped part way. Choose the file again to add the rest.'}
 }
 async function act(e){
   const d=e.target.dataset,click=e.type==='click';let id,role;
   if(click&&d.out)return logout();
   if(click&&d.copy){try{await navigator.clipboard.writeText(location.origin+location.pathname);e.target.textContent='Link copied'}catch{e.target.textContent=location.origin+location.pathname}return}
+  if(click&&d.imp)return $('impFile').click();
+  if(!click&&e.target.id==='impFile')return bring(e.target);
   if(click&&d.ok){id=d.ok;role=$('people').querySelector(`[data-new="${id}"]`).value}
   else if(click&&d.back){id=d.back;role='commenter'}
   else if(click&&d.no){const m=members.find(x=>x.id===d.no);if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=(m.role==='pending'?'Decline ':'Remove ')+m.name+'?';return}id=d.no;role='blocked'}
