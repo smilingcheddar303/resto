@@ -57,6 +57,7 @@ header :focus-visible{outline-color:var(--on-sun)}
 #mapNote{position:absolute;inset:auto 10px 58px;z-index:500;background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px}
 .mk{width:36px;height:36px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 5px #0006}.mk svg{transform:rotate(45deg);width:18px;height:18px}
 .me{width:18px;height:18px;border-radius:50%;background:#1769e0;border:3px solid #fff;box-shadow:0 0 0 2px #1769e0}
+.many{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--on-sun);color:light-dark(#fff6e6,#2a100c);border:3px solid light-dark(#fff,#1b0d0b);box-shadow:0 1px 4px #0006;font:700 16px Gabarito,sans-serif}
 .leaflet-tooltip{font:600 13px Figtree,sans-serif;color:#2a100c}
 #empty{text-align:center;padding:26px 0 60px}#empty svg{width:min(280px,70%)}#empty h2{margin:14px 0 8px}#empty p{max-width:44ch;margin:0 auto 18px;color:var(--soft)}
 #empty .chips{justify-content:center}
@@ -144,6 +145,7 @@ form.f{display:grid;gap:18px}.f label,.f .lab{display:block;font-weight:600;marg
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const inClaude=!!window.claude?.use;           // true on claude.ai, false on the app's own web address
+const ownMap=inClaude||!!window.PORTAL;         // the built-in Hong Kong map and place list sit beside the page
 const CATS={
  restaurant:{n:'Restaurants',one:'Restaurant',i:'<path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v6M17 21v-7h-3c0-6 1-9 3-11Z"/>',c:['Japanese','Chinese','Cantonese','Korean','Thai','Vietnamese','Indian','Italian','French','Spanish','Mexican','Middle Eastern','American','Seafood','Vegetarian']},
  cafe:{n:'Cafés',one:'Café',i:'<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM16 10h2a2 2 0 0 1 0 5h-2M9 3v2M13 3v2"/>',c:['Specialty coffee','Brunch','Matcha and tea','Dessert','Sandwiches','Work friendly']},
@@ -217,24 +219,33 @@ function locate(quiet){
     if(quiet)S.near=S.places.some(p=>dist(p)<=2000);
     fitted=false;render()},()=>{if(!quiet)toast('Your location isn’t available. Pick an area instead.')},{enableHighAccuracy:true,timeout:10000});
 }
+// Pins that would overlap at this zoom become one numbered bubble; tapping it zooms in.
+function drawPins(){
+  const pts=S.pts||[],z=map.getZoom(),groups=[];marks.clearLayers();
+  for(const p of pts){const q=map.project([p.lat,p.lng],z),g=z<18&&pts.length>12&&groups.find(g=>Math.hypot(g.x-q.x,g.y-q.y)<44);if(g)g.ps.push(p);else groups.push({x:q.x,y:q.y,ps:[p]})}
+  for(const {ps} of groups){
+    if(ps.length>1){const n=ps.length,d=n>40?54:n>9?46:38,at=[ps.reduce((a,p)=>a+p.lat,0)/n,ps.reduce((a,p)=>a+p.lng,0)/n];
+      L.marker(at,{title:n+' places',alt:n+' places, zoom in',icon:L.divIcon({className:'',iconSize:[d,d],html:`<div class="many">${n}</div>`})}).on('click',()=>{const b=L.latLngBounds(ps.map(p=>[p.lat,p.lng]));map.setView(b.getCenter(),Math.min(18,Math.max(z+1.5,map.getBoundsZoom(b,false,[50,50]))))}).addTo(marks);continue}
+    const p=ps[0],t=document.createElement('span');t.textContent=p.name;
+    L.marker([p.lat,p.lng],{title:p.name,alt:p.name,icon:L.divIcon({className:'',iconSize:[36,36],iconAnchor:[18,43],tooltipAnchor:[0,-40],html:`<div class="mk" style="background:var(--${p.cat})">${icon(p.cat)}</div>`})}).bindTooltip(t,{permanent:ownMap&&pts.length<=12,direction:'top'}).on('click',()=>openDetail(p.id)).addTo(marks)
+  }
+  if(S.pos)L.marker([S.pos.lat,S.pos.lng],{title:'You are here',icon:L.divIcon({className:'',iconSize:[18,18],html:'<div class="me"></div>'})}).addTo(marks);
+}
 function renderMap(ps){
   if(!window.L){$('mapNote').hidden=false;$('mapNote').textContent='The map couldn’t load. Your list still works.';return}
   if(!map){
-    map=L.map('map',{maxZoom:19,minZoom:2,zoomSnap:.5}).setView([20,10],2);marks=L.layerGroup().addTo(map);L.control.scale().addTo(map);
-    if(inClaude){map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://overturemaps.org">Overture Maps Foundation</a>');map.setView(HKC,13);drawHk()}
+    map=L.map('map',{maxZoom:19,minZoom:2,zoomSnap:.5}).setView([20,10],2);marks=L.layerGroup().addTo(map);L.control.scale().addTo(map);map.on('zoomend',drawPins);
+    if(ownMap){map.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://overturemaps.org">Overture Maps Foundation</a>');map.setView(HKC,13);drawHk()}
     else L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
     let wide=$('map').clientWidth;new ResizeObserver(()=>{const w=$('map').clientWidth;map.invalidateSize();if(!wide&&w)renderMap(shown());else if(!fitted&&S.places.length)fit(shown());wide=w}).observe($('map'));
   }
-  marks.clearLayers();const pts=ps.filter(has);
-  pts.forEach(p=>{const t=document.createElement('span');t.textContent=p.name;
-    L.marker([p.lat,p.lng],{title:p.name,alt:p.name,icon:L.divIcon({className:'',iconSize:[36,36],iconAnchor:[18,43],tooltipAnchor:[0,-40],html:`<div class="mk" style="background:var(--${p.cat})">${icon(p.cat)}</div>`})}).bindTooltip(t,{permanent:inClaude&&pts.length<=12,direction:'top'}).on('click',()=>openDetail(p.id)).addTo(marks)});
-  if(S.pos)L.marker([S.pos.lat,S.pos.lng],{title:'You are here',icon:L.divIcon({className:'',iconSize:[18,18],html:'<div class="me"></div>'})}).addTo(marks);
+  const pts=ps.filter(has);S.pts=pts;drawPins();
   const miss=ps.length-pts.length;
-  $('mapNote').textContent=[mapErr,inClaude&&pts.some(p=>!inHk(p))?'Streets are drawn for Hong Kong only.':'',miss?miss+(miss>1?' places have':' place has')+' no pin yet. Edit to add a location.':''].filter(Boolean).join(' ');
+  $('mapNote').textContent=[mapErr,ownMap&&pts.some(p=>!inHk(p))?'Streets are drawn for Hong Kong only.':'',miss?miss+(miss>1?' places have':' place has')+' no pin yet. Edit to add a location.':''].filter(Boolean).join(' ');
   $('mapNote').hidden=!$('mapNote').textContent;
   if(!fitted)fit(ps);
 }
-// Built-in Hong Kong street map: Claude pages can't load map pictures from other sites, so the app draws its own from open data.
+// Built-in Hong Kong street map: drawn by the app from open data, so it stays sharp at every zoom and works in Claude pages too.
 const HKC=[22.302,114.172],inHk=p=>p.lat>22.14&&p.lat<22.57&&p.lng>113.82&&p.lng<114.44;let mapErr='';
 async function drawHk(){
   let base,roads;
@@ -280,7 +291,7 @@ async function drawHk(){
   const layer=new Streets({pane:'tilePane',padding:.2}).addTo(map),again=()=>layer._update();
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change',again);new MutationObserver(again).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});document.fonts?.ready.then(again);
 }
-function fit(ps){const b=ps.filter(has).map(p=>[p.lat,p.lng]);if(S.pos){map.setView([S.pos.lat,S.pos.lng],15);fitted=$('map').clientWidth>0}else if(b.length&&$('map').clientWidth){map.fitBounds(b,{padding:[60,70],maxZoom:16});fitted=true}}
+function fit(ps){const all=ps.filter(has),hk=ownMap?all.filter(inHk):[],b=(hk.length?hk:all).map(p=>[p.lat,p.lng]);if(S.pos){map.setView([S.pos.lat,S.pos.lng],15);fitted=$('map').clientWidth>0}else if(b.length&&$('map').clientWidth){map.fitBounds(b,{padding:[60,70],maxZoom:16});fitted=true}}
 
 function openDetail(id){S.open=id;S.dish=null;$('dishNew').value='';$('cText').value='';delBtnReset();renderDetail();if(!$('detail').open)$('detail').showModal();$('detail').scrollTop=0}
 function renderDetail(){
@@ -385,7 +396,7 @@ function openForm(p,draft){
   form=draft||(p?{...structuredClone(p),menu:p.menu.length?structuredClone(p.menu):[{d:'',p:'',m:false}]}:blank());
   const v={pName:form.name,pArea:form.area,pAddr:form.address,pLoc:form.loc??(form.mapUrl||(has(form)?form.lat+', '+form.lng:'')),pMenu:form.menuUrl,pTags:form.tagText??(form.tags||[]).join(', '),pNote:form.note,pHours:form.hours};
   for(const k in v)$(k).value=v[k]||'';
-  $('eTitle').textContent=form.id?'Edit place':'Add place';$('eErr').textContent='';$('hits').innerHTML='';$('find').value='';if(inClaude){$('find').placeholder='Name or street in Hong Kong';loadHk().catch(console.error)}$('delBtn').hidden=!form.id;delBtnReset();
+  $('eTitle').textContent=form.id?'Edit place':'Add place';$('eErr').textContent='';$('hits').innerHTML='';$('find').value='';if(ownMap){$('find').placeholder='Name or street in Hong Kong';loadHk().catch(console.error)}$('delBtn').hidden=!form.id;delBtnReset();
   $('areas').innerHTML=[...new Set(S.places.map(x=>x.area).filter(Boolean))].map(a=>`<option value="${esc(a)}">`).join('');
   filling?.abort();$('fillMsg').textContent=FILLHINT;$('fillSrc').replaceChildren();
   drawForm();drawDishes();locNote();if(!$('edit').open)$('edit').showModal();$('edit').scrollTop=0;if(form.id&&!draft)autoPin();
@@ -436,9 +447,9 @@ function showHits(hs,keep,lead){
   hs.forEach(h=>{const b=document.createElement('button');b.type='button';b.textContent=h.name+(h.addr?', '+h.addr:'');b.onclick=()=>pick(h,keep);$('hits').append(b)});
 }
 async function search(){
-  const q=$('find').value.trim();if(!q){$('hits').replaceChildren();return}if(!hkList||!inClaude)$('hits').textContent='Searching…';
+  const q=$('find').value.trim();if(!q){$('hits').replaceChildren();return}if(!hkList||!ownMap)$('hits').textContent='Searching…';
   try{
-    if(inClaude){const l=await loadHk();if($('find').value.trim()!==q)return;const ws=q.split(/\s+/).map(norm).filter(Boolean),k=norm(q),rank=p=>p.key===k?0:p.key.startsWith(k)?1:p.key.includes(k)?2:3;
+    if(ownMap){const l=await loadHk();if($('find').value.trim()!==q)return;const ws=q.split(/\s+/).map(norm).filter(Boolean),k=norm(q),rank=p=>p.key===k?0:p.key.startsWith(k)?1:p.key.includes(k)?2:3;
       return showHits(ws.length?l.filter(p=>ws.every(w=>p.all.includes(w))).sort((a,b)=>rank(a)-rank(b)||a.name.length-b.name.length).slice(0,8):[])}
     const c=S.pos||S.places.find(has),r=await fetch('https://photon.komoot.io/api/?limit=6&q='+encodeURIComponent(q)+(c?`&lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}`:''));if(!r.ok)throw 0;
     showHits((await r.json()).features.filter(f=>f.properties.name).map(f=>{const a=f.properties;return{name:a.name,addr:[[a.housenumber,a.street].filter(Boolean).join(' '),a.city,a.country].filter(Boolean).join(', '),area:a.district||a.locality||a.city||'',lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],cat:{restaurant:'restaurant',fast_food:'restaurant',cafe:'cafe',bar:'bar',pub:'bar',bakery:'bakery'}[a.osm_value]}}));
@@ -446,7 +457,7 @@ async function search(){
 }
 // A typed name that matches the Hong Kong list exactly gets its pin; several branches are offered as a choice.
 async function autoPin(){
-  const f=form,n=$('pName').value;if(!inClaude||!f||norm(n).length<2||$('pLoc').value.trim())return;
+  const f=form,n=$('pName').value;if(!ownMap||!f||norm(n).length<2||$('pLoc').value.trim())return;
   try{const m=(await loadHk()).filter(p=>p.key===norm(n));if(form!==f||$('pName').value!==n||$('pLoc').value.trim()||!m.length)return;
     if(m.length===1){pick(m[0],true);$('locMsg').textContent='Pin found at '+(m[0].addr||'this place')+'. Clear the box if that’s wrong.'}
     else showHits(m.slice(0,8),true,'Which branch? Pick one to add its pin.')}catch(e){console.error(e)}
@@ -522,7 +533,7 @@ $('dishBtn').onclick=()=>{form.menu.push({d:'',p:'',m:false});drawDishes();$('di
 const own=()=>{const t=$('pOwn').value.trim();if(!t)return;if(form.cuisines.length>1)return toast('Two cuisines is the limit. Unselect one first.');if(!form.cuisines.includes(t))form.cuisines.push(t);$('pOwn').value='';drawForm()};
 $('ownBtn').onclick=own;$('pOwn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();own()}};
 $('fillBtn').onclick=()=>fill();$('shotBtn').onclick=()=>$('shots').click();$('shots').onchange=()=>{const f=[...$('shots').files];$('shots').value='';if(f.length)fill(f)};$('fillStop').onclick=()=>filling?.abort();
-$('findBtn').onclick=search;let typing;$('find').oninput=()=>{if(inClaude){clearTimeout(typing);typing=setTimeout(search,200)}};$('pName').onchange=autoPin;$('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
+$('findBtn').onclick=search;let typing;$('find').oninput=()=>{if(ownMap){clearTimeout(typing);typing=setTimeout(search,200)}};$('pName').onchange=autoPin;$('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
 $('pLoc').oninput=()=>{locNote();const m=$('pLoc').value.match(/\/place\/([^/@]+)/);if(m&&!$('pName').value)try{$('pName').value=decodeURIComponent(m[1].replace(/\+/g,' '))}catch{}};
 $('delBtn').onclick=async()=>{const b=$('delBtn'),id=form.id;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete for everyone? Tap again';return}try{S.open=null;await removePlaces([id]);$('edit').close();$('detail').close();toast('Place deleted')}catch(x){fail(x)}};
 
