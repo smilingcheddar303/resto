@@ -45,8 +45,13 @@ const put=(t,id,v)=>{if(!data[t])return;v===undefined?data[t].delete(id):data[t]
 const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(o[k]||{},b[k]):b[k];return o};
 const db={collection:t=>({onSnapshot:(f,err)=>{subs[t]=f;pull(t).catch(err)}}),doc:p=>{const [t,id]=p.split('/');const save=async v=>{
     if(t==='scores'){bad(await sb.rpc('save_score',{patch:v}));put(t,id,merge(data.scores?.get(id)||{},v))}
-    else{bad(t==='comments'?await sb.from(t).insert({id,data:v}):await sb.from(t).upsert({id,data:v}));put(t,id,v)}};
+    else{bad(t==='comments'||t==='photos'?await sb.from(t).insert({id,data:v}):await sb.from(t).upsert({id,data:v}));put(t,id,v)}};
   return{set:save,update:save,delete:async()=>{const d=bad(await sb.from(t).delete().eq('id',id).select('id'));if(!d.length&&data[t]?.has(id))throw Error('Not allowed');put(t,id)}}}};
+// Photo files sit in a private bucket; only members get short-lived links to them.
+const box=()=>sb.storage.from('photos'),file=x=>x.by+'/'+x.id+'.jpg';
+const store={urls:async l=>{const d=bad(await box().createSignedUrls(l.map(file),3600));return Object.fromEntries(d.map((r,i)=>[l[i].id,r.signedUrl||'']))},
+  add:async(id,v,blob)=>{const f=file({...v,id});bad(await box().upload(f,blob,{contentType:'image/jpeg',cacheControl:'31536000'}));try{await db.doc('photos/'+id).set(v)}catch(e){await box().remove([f]).catch(()=>{});throw e}},
+  remove:async x=>{await db.doc('photos/'+x.id).delete();const r=await box().remove([file(x)]);if(r.error)console.error(r.error)}};
 const user={profiles:async()=>Object.fromEntries(members.map(m=>[m.id,{name:m.name}]))};
 // --- members ---
 async function people(){members=bad(await sb.from('members').select('id,name,role').order('created_at'));if(me.role==='owner')requests=bad(await sb.from('requests').select('id,email,note'));draw()}
@@ -87,7 +92,7 @@ async function act(e){
 async function refresh(){if(Date.now()-lastPull<30000)return;lastPull=Date.now();const m=bad(await sb.from('members').select('id,name,role').eq('id',me.id).maybeSingle());if(!m||m.role!==me.role)return location.reload();await Promise.all([...Object.keys(subs).map(pull),people()])}
 return{open:()=>new Promise(res=>{enter=async()=>{
   lastPull=Date.now();await people().catch(console.error);
-  sb.channel('map').on('postgres_changes',{event:'*',schema:'public'},c=>{if(c.table==='members'){const r=c.new;if(r?.id===me.id&&r.role!==me.role)return location.reload();people().catch(console.error)}else if(['places','comments','scores'].includes(c.table))put(c.table,(c.new?.id||c.old?.id),c.eventType==='DELETE'?undefined:c.new.data)}).subscribe();
+  sb.channel('map').on('postgres_changes',{event:'*',schema:'public'},c=>{if(c.table==='members'){const r=c.new;if(r?.id===me.id&&r.role!==me.role)return location.reload();people().catch(console.error)}else if(['places','comments','scores','photos'].includes(c.table))put(c.table,(c.new?.id||c.old?.id),c.eventType==='DELETE'?undefined:c.new.data)}).subscribe();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().catch(console.error)});
-  res({db,user,me:me.id,edit:RANK[me.role]>=3,write:RANK[me.role]>=2})};check()})};
+  res({db,user,store,me:me.id,edit:RANK[me.role]>=3,write:RANK[me.role]>=2})};check()})};
 })();

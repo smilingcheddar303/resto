@@ -77,3 +77,20 @@ create policy "rate as yourself" on public.scores for insert to authenticated wi
 create policy "change own ratings" on public.scores for update to authenticated using((select private.rank())>=2 and id=(select auth.uid())) with check((select private.rank())>=2 and id=(select auth.uid()));
 
 alter publication supabase_realtime add table public.members,public.places,public.comments,public.scores;
+
+-- Photos: a row per photo, and the picture itself in a private bucket at <member id>/<photo id>.jpg
+create table public.photos(id text primary key check(id ~ '^[a-z0-9]{1,64}$'), data jsonb not null check(jsonb_typeof(data)='object' and pg_column_size(data)<2000 and data ? 'place'));
+alter table public.photos enable row level security;
+revoke all on public.photos from anon,authenticated;
+grant select,insert,delete on public.photos to authenticated;
+create policy "members read" on public.photos for select to authenticated using((select private.rank())>0);
+create policy "add as yourself" on public.photos for insert to authenticated with check((select private.rank())>=2 and data->>'by'=(select auth.uid())::text);
+create policy "delete own, or any as editor" on public.photos for delete to authenticated
+  using((select private.rank())>=3 or ((select private.rank())=2 and data->>'by'=(select auth.uid())::text));
+alter publication supabase_realtime add table public.photos;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('photos','photos',false,3145728,array['image/jpeg']);
+create policy "members see photos" on storage.objects for select to authenticated using(bucket_id='photos' and (select private.rank())>0);
+create policy "members add photos to their own folder" on storage.objects for insert to authenticated
+  with check(bucket_id='photos' and (select private.rank())>=2 and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy "delete own photos, or any as editor" on storage.objects for delete to authenticated
+  using(bucket_id='photos' and ((select private.rank())>=3 or ((select private.rank())=2 and (storage.foldername(name))[1]=(select auth.uid())::text)));

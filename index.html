@@ -93,6 +93,8 @@ form.f{display:grid;gap:18px}.f label,.f .lab{display:block;font-weight:600;marg
 @media(min-width:900px){header #nav button{background:none;border:0;color:var(--on-sun)}header #nav button[aria-pressed=true]{background:var(--on-sun);color:light-dark(#fff6e6,#2a100c)}}
 @media(max-width:600px){header .wrap>.row{flex-wrap:wrap}header h1,header .row .acts{flex:1 0 100%}header h1{font-size:min(15vw,64px)}header .acts button{flex:1}}
 @media(max-width:899px){[data-view=list] #mapBox,[data-view=map] #list{display:none}}
+.logo{font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-weight:400;letter-spacing:.06em}.lnk{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.pics button{padding:0;border:0;aspect-ratio:1;overflow:hidden;background:var(--fill);border-radius:12px}.pics img{width:100%;height:100%;object-fit:cover;display:block}#vImg{display:block;max-width:100%;max-height:calc(100vh - 90px);margin:0 auto}
 @media(min-width:900px){#main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px}#mapBox{position:sticky;top:16px;height:calc(100vh - 32px)}.seg{display:none}dialog{height:auto;max-height:92vh;margin:auto;border-radius:20px}}
 </style></head><body>
 <header><div class="wrap"><div class="row"><h1 lang="zh-Hant">民以食為天</h1><nav id="nav" aria-label="Sections"><button data-v="places">Places</button><button data-v="tonight" lang="zh-Hant">今晚食乜?</button><button data-v="dishes">Dishes</button><button data-v="friends">Friends</button><button data-v="passport">Passport</button></nav><div class="row acts"><button id="nearBtn">Near me</button><button id="addBtn" hidden>Add place</button></div></div>
@@ -129,7 +131,9 @@ form.f{display:grid;gap:18px}.f label,.f .lab{display:block;font-weight:600;marg
 <fieldset><legend class="lab">Category</legend><div class="chips" id="pCat"></div></fieldset>
 <fieldset><legend class="lab">Cuisine <span class="small">Pick one or two</span></legend><div class="chips" id="pCuis"></div><div style="display:flex;gap:8px;margin-top:10px"><input id="pOwn" maxlength="30" placeholder="Something else" aria-label="Another cuisine"><button type="button" id="ownBtn">Add</button></div></fieldset>
 <div class="two"><div><label for="pArea">Area</label><input id="pArea" maxlength="60" list="areas" placeholder="Neighbourhood"><datalist id="areas"></datalist></div><div><label for="pAddr">Address</label><input id="pAddr" maxlength="200"></div></div>
-<div><label for="pLoc">Google Maps link or coordinates</label><input id="pLoc" placeholder="Paste a link, or 35.6595, 139.7005"><p class="small" id="locMsg">This puts the pin on your map.</p></div>
+<div><label for="pMap">Google Maps link</label><input id="pMap" inputmode="url" maxlength="2000" placeholder="In Google Maps, tap Share, then paste the link here"><p class="small" id="mapMsg" role="status"></p></div>
+<div><label for="pLoc">Pin on your map</label><input id="pLoc" placeholder="22.2988, 114.1722"><p class="small" id="locMsg"></p></div>
+<fieldset><legend class="lab">Other links</legend><div id="links"></div><button type="button" id="linkBtn">Add a link</button></fieldset>
 <div><label for="pHours">Opening hours</label><textarea id="pHours" maxlength="600" placeholder="Mon to Fri 11:00–22:00"></textarea></div>
 <fieldset><legend class="lab">Price</legend><div class="chips" id="pPrice"></div></fieldset>
 <fieldset><legend class="lab">Menu</legend><div id="dishes"></div><button type="button" id="dishBtn">Add a dish</button></fieldset>
@@ -138,6 +142,8 @@ form.f{display:grid;gap:18px}.f label,.f .lab{display:block;font-weight:600;marg
 <div><label for="pNote">Notes</label><textarea id="pNote" maxlength="2000"></textarea></div>
 <button type="button" id="delBtn" hidden>Delete place</button>
 </form></dialog>
+<input type="file" id="picFile" accept="image/*" multiple hidden aria-label="Photos">
+<dialog id="viewer" aria-label="Photo"><div class="top"><button id="vClose">Close</button><span class="small" id="vBy"></span><button id="vDel">Delete</button></div><img id="vImg" alt=""></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="supabase.js"></script><script src="config.js"></script><script src="portal.js"></script>
@@ -152,7 +158,10 @@ const CATS={
  bar:{n:'Bars',one:'Bar',i:'<path d="M5 4h14l-7 8ZM12 12v8M8 20h8"/>',c:['Cocktails','Wine','Craft beer','Sake','Whisky','Pub','Rooftop','Bar snacks']},
  bakery:{n:'Bakeries',one:'Bakery',i:'<path d="M4 12a4 4 0 0 1 4-6h8a4 4 0 0 1 4 6v7H4ZM9 10v4M15 10v4"/>',c:['Bread','Pastries','Cakes','Cookies','Doughnuts','French','Japanese','Chinese']}};
 const icon=c=>`<svg viewBox="0 0 24 24" aria-hidden="true">${CATS[c].i}</svg>`, pin=c=>`<span class="pin" style="background:var(--${c})">${icon(c)}</span>`;
-const S={places:[],coms:[],scores:{},cat:'',cui:'',me:null,edit:true,write:true,pos:null,area:'',near:false,open:null,names:{},loaded:0};
+const LOGO={"Japanese":"🍱","Korean":"🥘","Italian":"🍝","Chinese":"🥢","Noodles":"🍜","French":"🥖","Ramen":"🍥","Izakaya":"🏮","Specialty coffee":"☕","Western":"🍽️","Barbecue":"🍖","Spanish":"💃","Asian fusion":"🎋","Cha chaan teng":"🍳","Dessert":"🍨","Hot pot":"🫕","Cantonese":"🥟","Steak":"🥩","Fusion":"✨","Bistro":"🧑‍🍳","Tapas":"🫒","Asian":"🍚","Taiwanese":"🧋","Burgers":"🍔","Thai":"🌶️","Yakitori":"🍢","Chicken":"🍗","Vietnamese":"🌿","Curry":"🍛","Fine dining":"🥂","Pub":"🍺","European":"🏰","Sushi":"🍣","Takeaway":"🥡","British":"🫖","Vegetarian":"🥦","Southeast Asian":"🌴","Wine":"🍷","Food court":"🏪","Seafood":"🦐","Tonkatsu":"🐷","Singaporean":"🦁","Middle Eastern":"🥙","Nyonya":"🥥","Sandwiches":"🥪","Pizza":"🍕","Nepalese":"🏔️","Grill":"🔥","Mexican":"🌮","Filipino":"🍍","Cakes":"🍰","American":"🌭","Indian":"🫓","Brunch":"🥞","Matcha and tea":"🍵","Work friendly":"💻","Cocktails":"🍸","Craft beer":"🍻","Sake":"🍶","Whisky":"🥃","Rooftop":"🌃","Bar snacks":"🥜","Bread":"🍞","Pastries":"🥐","Cookies":"🍪","Doughnuts":"🍩"},CATLOGO={restaurant:'🍴',cafe:'☕',bar:'🍸',bakery:'🥐'};
+const LOGOS=new Map(Object.entries(LOGO).map(([k,v])=>[k.toLowerCase(),v])),cu=(c,cat)=>LOGOS.get(c.trim().toLowerCase())||CATLOGO[cat]||'🍴';
+const logo=p=>`<span class="logo" aria-hidden="true">${[...new Set(p.cuisines.length?p.cuisines.map(c=>cu(c,p.cat)):[CATLOGO[p.cat]])].join('')}</span> `,named=p=>logo(p)+esc(p.name);
+const S={pics:[],places:[],coms:[],scores:{},cat:'',cui:'',me:null,edit:true,write:true,pos:null,area:'',near:false,open:null,names:{},loaded:0};
 let db,user,form=null,map,marks,meMark,fitted=false,toastT;
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem('resto-'+k)||'';localStorage.setItem('resto-'+k,v)}catch{return ''}};
 const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;const d=document.querySelector('dialog[open]');(d||document.body).append($('toast'));clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,5000)};
@@ -177,7 +186,7 @@ const price=n=>'$'.repeat(n||0);
 const who=u=>u===S.me?'You':S.names[u]||'Someone';
 const shut=p=>p.tags.includes('Permanently closed');
 const byTop=(a,b)=>shut(a)-shut(b)||avg(b.id)-avg(a.id)||dist(a)-dist(b)||a.name.localeCompare(b.name);
-const clean=(id,d)=>({...d,id,name:String(d.name||'Untitled'),cat:Object.hasOwn(CATS,d.cat)?d.cat:'restaurant',cuisines:Array.isArray(d.cuisines)?d.cuisines.map(String):[],tags:Array.isArray(d.tags)?d.tags.map(String):[],menu:Array.isArray(d.menu)?d.menu:[],price:Math.min(4,Math.max(0,d.price|0))});
+const clean=(id,d)=>({...d,id,name:String(d.name||'Untitled'),cat:Object.hasOwn(CATS,d.cat)?d.cat:'restaurant',cuisines:Array.isArray(d.cuisines)?d.cuisines.map(String):[],tags:Array.isArray(d.tags)?d.tags.map(String):[],menu:Array.isArray(d.menu)?d.menu:[],links:Array.isArray(d.links)?d.links.filter(x=>/^https:\/\//.test(x?.u)).map(x=>({t:String(x.t||''),u:x.u})):[],price:Math.min(4,Math.max(0,d.price|0))});
 
 function shown(){
   const q=$('q').value.trim().toLowerCase(),st=$('fStatus').value,so=$('fSort').value;
@@ -196,10 +205,10 @@ function render(){
   $('tabs').innerHTML=[['','All'],...Object.entries(CATS).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-c="${k}" aria-pressed="${S.cat===k}">${n}</button>`).join('');
   const cs=[...new Set(S.places.filter(p=>!S.cat||p.cat===S.cat).flatMap(p=>p.cuisines))].sort();
   if(S.cui&&!cs.includes(S.cui))S.cui='';
-  $('cuis').innerHTML=cs.map(c=>`<button data-u="${esc(c)}" aria-pressed="${S.cui===c}">${esc(c)}</button>`).join('');
+  $('cuis').innerHTML=cs.map(c=>`<button data-u="${esc(c)}" aria-pressed="${S.cui===c}"><span aria-hidden="true">${cu(c,S.cat)}</span> ${esc(c)}</button>`).join('');
   if(none){return}
   const ps=shown();
-  $('list').innerHTML=ps.map(p=>{const a=avg(p.id),n=S.coms.filter(c=>c.place===p.id).length,d=dist(p);return `<li><button class="item" data-p="${esc(p.id)}">${pin(p.cat)}<span><b>${esc(p.name)}</b><span class="small">${line(p)}${d<Infinity?' · '+far(d):''}</span><br><span class="tag">${mine(p.id).s==='been'?'Been there':'Want to go'}</span>${p.tags.slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span><span class="score">${a?a.toFixed(1)+' ★':''}<span class="small" style="display:block;font-family:Figtree,system-ui,sans-serif">${n?n+(n>1?' comments':' comment'):''}</span></span></button></li>`}).join('')||'<li style="padding:24px 0"><b>Nothing matches.</b> Try another cuisine, or clear the search.</li>';
+  $('list').innerHTML=ps.map(p=>{const a=avg(p.id),n=S.coms.filter(c=>c.place===p.id).length,d=dist(p);return `<li><button class="item" data-p="${esc(p.id)}">${pin(p.cat)}<span><b>${named(p)}</b><span class="small">${line(p)}${d<Infinity?' · '+far(d):''}</span><br><span class="tag">${mine(p.id).s==='been'?'Been there':'Want to go'}</span>${p.tags.slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</span><span class="score">${a?a.toFixed(1)+' ★':''}<span class="small" style="display:block;font-family:Figtree,system-ui,sans-serif">${n?n+(n>1?' comments':' comment'):''}</span></span></button></li>`}).join('')||'<li style="padding:24px 0"><b>Nothing matches.</b> Try another cuisine, or clear the search.</li>';
   if(S.places.some(p=>p.example)&&S.edit)$('list').insertAdjacentHTML('beforeend','<li style="padding:16px 0"><p class="small">These include made-up example places.</p><button id="exOff" style="margin-top:8px">Remove examples</button></li>');
   renderNear();renderMap(ps);if(S.open)renderDetail();
 }
@@ -210,7 +219,7 @@ function renderNear(){
   let ps=S.places.filter(p=>!shut(p)&&(!S.cat||p.cat===S.cat));
   ps=(usePos?ps.filter(p=>dist(p)<=2000):ps.filter(p=>S.area&&p.area===S.area)).sort(byTop).slice(0,5);
   el.innerHTML=`<div class="head"><h3>${usePos?'Top picks within 2 km':S.area?'Top picks in '+esc(S.area):'Where are you?'}</h3><button class="bare" id="nearOff">Hide</button></div><div class="chips slide" style="padding-top:8px">${inClaude?'':`<button id="gps" aria-pressed="${!!usePos}">My location</button>`}${areas.map(a=>`<button data-a="${esc(a)}" aria-pressed="${S.area===a}">${esc(a)}</button>`).join('')}</div>`+
-   (usePos||S.area?`<ol>${ps.map(p=>`<li><button class="pick" data-p="${esc(p.id)}">${pin(p.cat)}<span><b>${esc(p.name)}</b><span class="small">${line(p)}${dist(p)<Infinity?' · '+far(dist(p)):''}</span></span><span class="num">${avg(p.id)?avg(p.id).toFixed(1)+' ★':''}</span></button></li>`).join('')||'<li>No saved places here yet.</li>'}</ol>`:areas.length?'':'<p style="margin-top:8px">Add an area to your places to see top picks here.</p>');
+   (usePos||S.area?`<ol>${ps.map(p=>`<li><button class="pick" data-p="${esc(p.id)}">${pin(p.cat)}<span><b>${named(p)}</b><span class="small">${line(p)}${dist(p)<Infinity?' · '+far(dist(p)):''}</span></span><span class="num">${avg(p.id)?avg(p.id).toFixed(1)+' ★':''}</span></button></li>`).join('')||'<li>No saved places here yet.</li>'}</ol>`:areas.length?'':'<p style="margin-top:8px">Add an area to your places to see top picks here.</p>');
 }
 function locate(quiet){
   if(inClaude||!navigator.geolocation)return;
@@ -299,16 +308,43 @@ function renderDetail(){
   const dl=dishesOf(p),m=mine(p.id),rs=ratings(p.id),a=avg(p.id),f=document.activeElement?.dataset?.k;
   const maps=p.example?'':/^https:\/\//.test(p.mapUrl||'')?p.mapUrl:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([p.name,p.address||p.area||(has(p)?p.lat+','+p.lng:'')].filter(Boolean).join(' '));
   $('dEdit').hidden=!S.edit;$('cForm').hidden=$('dishForm').hidden=!S.write;
-  $('dBody').innerHTML=`<div class="hero" style="background:var(--${p.cat})"><h2>${esc(p.name)}</h2><p>${CATS[p.cat].one} · ${line(p)}</p>${a?`<p><b>${a.toFixed(1)} ★</b> from ${rs.length} ${rs.length>1?'people':'person'}</p>`:''}</div><div class="body" style="padding-bottom:0">
+  $('dBody').innerHTML=`<div class="hero" style="background:var(--${p.cat})"><h2>${named(p)}</h2><p>${CATS[p.cat].one} · ${line(p)}</p>${a?`<p><b>${a.toFixed(1)} ★</b> from ${rs.length} ${rs.length>1?'people':'person'}</p>`:''}</div><div class="body" style="padding-bottom:0">
   ${S.write?`<div class="chips"><button data-k="want" aria-pressed="${m.s!=='been'}">Want to go</button><button data-k="been" aria-pressed="${m.s==='been'}">Been there</button></div><section><h3>Your rating</h3><div class="stars">${[1,2,3,4,5].map(n=>`<button data-k="r${n}" class="${n<=(m.r||0)?'on':''}" aria-label="${n} star${n>1?'s':''}" aria-pressed="${n===m.r}" style="background:none">★</button>`).join('')}</div></section>`:''}
   ${rs.length?`<p class="small" style="margin-top:8px">${rs.map(([u,r])=>esc(who(u))+' '+r+' ★').join(' · ')}</p>`:''}
-  ${p.address||maps?`<section><h3>Where</h3><p>${esc(p.address||p.area)}</p>${maps?`<a href="${esc(maps)}" target="_blank" rel="noopener">Open in Google Maps</a>`:''}</section>`:''}
+  ${picsHtml(p)}
+  ${p.address||maps?`<section><h3>Where</h3><p>${esc(p.address||p.area)}</p>${maps?`<a href="${esc(maps)}" target="_blank" rel="noopener">Open in Google Maps</a>`:''}${S.edit&&!p.example?` <button class="bare small" data-k="fixmap">Wrong place? Change the link</button>`:''}</section>`:''}
+  ${p.links.length||S.edit?`<section><h3>Links</h3>${p.links.length?`<ul class="menu">${p.links.map(l=>`<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||new URL(l.u).hostname.replace(/^www\./,''))}</a></li>`).join('')}</ul>`:''}${S.edit?'<button data-k="addlink" style="margin-top:8px">Add a link</button>':''}</section>`:''}
   ${p.hours?`<section><h3>Opening hours</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.hours)}</p></section>`:''}
   <section><h3>Dishes</h3>${dl.length?`<ul class="menu">${dl.map(d=>{const me=m.d?.[d.k]||{},open=S.dish===d.k;return `<li class="d"><button class="dishrow" data-k="o-${d.k}" aria-expanded="${open}"><span>${esc(d.n)}${flags(d)}</span><span style="white-space:nowrap">${esc(d.p)}${d.avg?` <b>${d.avg.toFixed(1)} ★</b>`:''}</span></button>${open&&S.write?`<div class="dtool"><div class="stars">${[1,2,3,4,5].map(n=>`<button data-k="s-${d.k}-${n}" class="${n<=(me.r||0)?'on':''}" aria-label="${n} star${n>1?'s':''} for this dish" style="background:none">★</button>`).join('')}</div><div class="chips"><button data-k="f-${d.k}-must" aria-pressed="${me.f==='must'}">Must order</button><button data-k="f-${d.k}-never" aria-pressed="${me.f==='never'}">Never again</button></div></div>`:''}</li>`}).join('')}</ul>`:'<p class="small">No dishes yet. Add one you tried.</p>'}${/^https:\/\//.test(p.menuUrl||'')?`<p style="margin-top:10px"><a href="${esc(p.menuUrl)}" target="_blank" rel="noopener">Open full menu</a></p>`:''}</section>
   ${p.note||p.tags.length?`<section><h3>Notes</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</section>`:''}</div>`;
   $('dComs').innerHTML=S.coms.filter(c=>c.place===p.id).sort((x,y)=>x.at-y.at).map(c=>`<div class="com"><div class="row"><b>${esc(who(c.by))}</b><span class="small">${new Date(c.at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</span></div><p>${esc(c.text)}</p>${c.by===S.me||S.edit?`<button class="bare small" data-x="${esc(c.id)}">Delete</button>`:''}</div>`).join('')||'<p class="small">No comments yet.</p>';
   if(f)$('dBody').querySelector(`[data-k="${f}"]`)?.focus();
 }
+// --- photos: kept privately beside the places, on the app's own web address only ---
+let store=null;const picUrl=new Map();let picBusy='';
+const picsOf=id=>S.pics.filter(x=>x.place===id).sort((a,b)=>a.at-b.at);
+function picsHtml(p){
+  if(!store)return '';const l=picsOf(p.id);if(!l.length&&!S.write)return '';
+  const now=Date.now(),need=l.filter(x=>!(picUrl.get(x.id)?.exp>now));
+  if(need.length){need.forEach(x=>picUrl.set(x.id,{exp:now+20000}));store.urls(need).then(m=>{for(const x of need)picUrl.set(x.id,{u:m[x.id],exp:Date.now()+(m[x.id]?3e6:20000)});if(S.open===p.id)renderDetail()}).catch(console.error)}
+  return `<section><h3>Photos</h3>${l.length?`<div class="pics">${l.map((x,i)=>{const u=picUrl.get(x.id)?.u;return `<button data-k="pic-${esc(x.id)}" aria-label="Photo ${i+1} by ${esc(who(x.by))}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:''}</button>`}).join('')}</div>`:''}${S.write?`<button data-k="addpic" ${picBusy?'disabled':''} style="margin-top:8px">${picBusy||'Add photos'}</button>`:''}</section>`;
+}
+// Shrinks to 1600 px. Redrawing also drops hidden data such as where the picture was taken.
+async function shrink(f){
+  const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(!b)throw Error('no picture');return b}finally{URL.revokeObjectURL(u)}
+}
+async function addPics(files){
+  const place=S.open;if(!store||!place||picBusy)return;const l=files.slice(0,10);let bad=0,lost=0;
+  for(const [i,f] of l.entries()){picBusy=`Adding ${i+1} of ${l.length}…`;if(S.open===place)renderDetail();let b;try{b=await shrink(f)}catch(e){console.error(e);bad++;continue}
+    try{await store.add(newId(),{place,by:S.me,at:Date.now()},b)}catch(e){console.error(e);lost++}}
+  picBusy='';if(S.open)renderDetail();
+  if(bad||lost)toast([bad?bad+(bad>1?' pictures':' picture')+' couldn’t be read. Try JPG or PNG.':'',lost?lost+(lost>1?' photos':' photo')+' didn’t save. Try again.':''].filter(Boolean).join(' '));else if(files.length>10)toast('Added the first 10. Pick the rest again.');
+}
+function openPic(id){const x=S.pics.find(y=>y.id===id),u=picUrl.get(id)?.u;if(!x||!u)return;S.pic=id;$('vImg').src=u;$('vImg').alt='Photo by '+who(x.by);$('vBy').textContent=who(x.by)+' · '+new Date(x.at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});$('vDel').hidden=!(S.edit||(S.write&&x.by===S.me));$('vDel').textContent='Delete';$('vDel').dataset.sure='';$('viewer').showModal()}
+$('picFile').onchange=()=>{const f=[...$('picFile').files];$('picFile').value='';if(f.length)addPics(f)};
+$('vClose').onclick=()=>$('viewer').close();$('viewer').onclose=()=>{$('vImg').removeAttribute('src');S.pic=null};
+$('vDel').onclick=async()=>{const b=$('vDel'),x=S.pics.find(y=>y.id===S.pic);if(!x)return $('viewer').close();if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete? Tap again';return}b.disabled=true;try{await store.remove(x);$('viewer').close()}catch(e){fail(e)}finally{b.disabled=false}};
 let scoring=Promise.resolve();
 function score(id,v){const u=S.me;if(!u)return toast('Sign in to rate places.');
   scoring=scoring.then(()=>S.scores[u]?db.doc('scores/'+u).update({[id]:v}):db.doc('scores/'+u).set({[id]:v})).catch(fail);return scoring}
@@ -329,7 +365,7 @@ function dishesOf(p){
 const by=us=>{const n=us.filter(Boolean).map(who);return n.length?': '+n.join(', '):''};
 const flags=d=>(d.must.length?` <span class="flag">Must order${esc(by(d.must))}</span>`:'')+(d.never.length?` <span class="flag no">Never again${esc(by(d.never))}</span>`:'');
 const open3=()=>S.places.filter(p=>!shut(p)&&!p.tags.includes('Temporarily closed'));
-const row=(p,extra='',btn='')=>`<li>${pin(p.cat)}<button class="go2" data-p="${esc(p.id)}"><b>${esc(p.name)}</b><span class="small">${extra||line(p)}</span></button>${btn}</li>`;
+const row=(p,extra='',btn='')=>`<li>${pin(p.cat)}<button class="go2" data-p="${esc(p.id)}"><b>${named(p)}</b><span class="small">${extra||line(p)}</span></button>${btn}</li>`;
 const VIEW={
  tonight(){const as=[...new Set(open3().map(p=>p.area).filter(Boolean))].sort(),v=$('wArea').value||S.wArea||'';$('wArea').innerHTML='<option value="">Anywhere</option>'+as.map(a=>`<option>${esc(a)}</option>`).join('');$('wArea').value=as.includes(v)?v:'';$('pickBtn').hidden=!ask;drawPicks()},
  dishes(){const q=norm($('dq').value),f=S.dFil||'',all=S.places.flatMap(dishesOf);
@@ -352,7 +388,7 @@ const VIEW={
   $('pBody').innerHTML=`<p class="lead"><span class="big">${done.length}</span> of ${live.length} places tried, in ${ar.filter(a=>a[1][0]).length} of ${ar.length} districts and ${cu.filter(a=>a[1][0]).length} of ${cu.length} cuisines.</p>
   <div class="stamps">${ar.filter((x,i)=>S.allAr||i<12||x[1][0]).map(([n,[a,b]],i)=>`<button class="stamp ${a?'on':''}" style="--r:${(i*37)%23-11}deg" data-a="${esc(n)}" aria-label="${esc(n)}: ${a} of ${b} tried">${esc(n)}<span>${a}/${b}</span></button>`).join('')||'<p>Add an area to your places to collect stamps.</p>'}</div>${ar.length>12&&!S.allAr?'<button id="moreAr" style="margin-top:12px">Show all districts</button>':''}
   ${left.length?`<h3>Saved but never visited</h3><p class="small">Been already? Tap Been to stamp it.</p><ul class="rows">${S.nudge.map(i=>row(left.find(p=>p.id===i),'',S.write?`<button data-b="${esc(i)}">Been</button>`:'')).join('')}</ul><button id="nudge" style="margin-top:12px">Show others</button>`:''}
-  <h3>Cuisines</h3>${cu.slice(0,S.allCu?999:12).map(([n,[a,b]])=>`<div class="meter"><span>${esc(n)}</span><i style="--w:${a/b*100}%"></i><span class="small">${a}/${b}</span></div>`).join('')}${cu.length>12&&!S.allCu?'<button id="moreCu">Show all cuisines</button>':''}
+  <h3>Cuisines</h3>${cu.slice(0,S.allCu?999:12).map(([n,[a,b]])=>`<div class="meter"><span><span aria-hidden="true">${cu(n)}</span> ${esc(n)}</span><i style="--w:${a/b*100}%"></i><span class="small">${a}/${b}</span></div>`).join('')}${cu.length>12&&!S.allCu?'<button id="moreCu">Show all cuisines</button>':''}
   ${last.length?`<h3>Latest stamps</h3><ul class="rows">${last.map(p=>row(p,esc(p.area||CATS[p.cat].one)+' · marked '+new Date(my[p.id].t).toLocaleDateString(undefined,{day:'numeric',month:'short'}))).join('')}</ul>`:''}`}
 };
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -360,7 +396,7 @@ const shuffle=l=>{const o=new Set(S.nudge);const fresh=l.filter(p=>!o.has(p.id))
 function go(v){S.view=v;if(location.hash.slice(1)!==v)location.hash=v;if(S.loaded){render();scrollTo(0,0)}}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1)||'places';if(VIEWS.includes(v)&&v!==S.view)go(v)});
 function pool(){const a=$('wArea').value,b=+$('wBudget').value,n=$('wNew').value;return open3().filter(p=>(!a||p.area===a)&&(!b||!p.price||p.price<=b)&&(!n||(mine(p.id).s||'want')===n))}
-function drawPicks(){$('picks').innerHTML=(S.picks||[]).map(x=>[S.places.find(p=>p.id===x.id),x.why]).filter(x=>x[0]).map(([p,w])=>`<article class="card" style="background:var(--${p.cat})"><h3>${esc(p.name)}</h3><p class="small">${line(p)}${p.price?'':' · price not saved'}</p><p>${esc(w)}</p><button data-p="${esc(p.id)}">Open place</button></article>`).join('')}
+function drawPicks(){$('picks').innerHTML=(S.picks||[]).map(x=>[S.places.find(p=>p.id===x.id),x.why]).filter(x=>x[0]).map(([p,w])=>`<article class="card" style="background:var(--${p.cat})"><h3>${named(p)}</h3><p class="small">${line(p)}${p.price?'':' · price not saved'}</p><p>${esc(w)}</p><button data-p="${esc(p.id)}">Open place</button></article>`).join('')}
 let picking=null;
 async function pickFor(){
   if(!ask||picking)return;let l=pool();const seen=new Set(S.seen);if(l.filter(p=>!seen.has(p.id)).length>=3)l=l.filter(p=>!seen.has(p.id));else S.seen=[];
@@ -394,17 +430,17 @@ $('dishForm').onsubmit=async e=>{e.preventDefault();const n=$('dishNew').value.t
 const blank=()=>({id:null,cat:S.cat||'restaurant',cuisines:[],price:0,menu:[{d:'',p:'',m:false}],lat:null,lng:null});
 function openForm(p,draft){
   form=draft||(p?{...structuredClone(p),menu:p.menu.length?structuredClone(p.menu):[{d:'',p:'',m:false}]}:blank());
-  const v={pName:form.name,pArea:form.area,pAddr:form.address,pLoc:form.loc??(form.mapUrl||(has(form)?form.lat+', '+form.lng:'')),pMenu:form.menuUrl,pTags:form.tagText??(form.tags||[]).join(', '),pNote:form.note,pHours:form.hours};
+  const v={pName:form.name,pArea:form.area,pAddr:form.address,pMap:form.map??form.mapUrl,pLoc:form.loc??(has(form)?form.lat+', '+form.lng:''),pMenu:form.menuUrl,pTags:form.tagText??(form.tags||[]).join(', '),pNote:form.note,pHours:form.hours};
   for(const k in v)$(k).value=v[k]||'';
   $('eTitle').textContent=form.id?'Edit place':'Add place';$('eErr').textContent='';$('hits').innerHTML='';$('find').value='';if(ownMap){$('find').placeholder='Name or street in Hong Kong';loadHk().catch(console.error)}$('delBtn').hidden=!form.id;delBtnReset();
   $('areas').innerHTML=[...new Set(S.places.map(x=>x.area).filter(Boolean))].map(a=>`<option value="${esc(a)}">`).join('');
   filling?.abort();$('fillMsg').textContent=FILLHINT;$('fillSrc').replaceChildren();
-  drawForm();drawDishes();locNote();if(!$('edit').open)$('edit').showModal();$('edit').scrollTop=0;if(form.id&&!draft)autoPin();
+  form.links=(form.links||[]).map(x=>({...x}));drawForm();drawDishes();drawLinks();locNote();mapNote2();if(!$('edit').open)$('edit').showModal();$('edit').scrollTop=0;if(form.id&&!draft)autoPin();
 }
 function drawForm(){
   const f=document.activeElement?.dataset?.f;
   $('pCat').innerHTML=Object.entries(CATS).map(([k,c])=>`<button type="button" data-f="c${k}" data-cat="${k}" aria-pressed="${form.cat===k}">${c.one}</button>`).join('');
-  $('pCuis').innerHTML=[...new Set([...CATS[form.cat].c,...form.cuisines])].map(c=>{const on=form.cuisines.includes(c);return `<button type="button" data-f="u${esc(c)}" data-cu="${esc(c)}" aria-pressed="${on}" ${!on&&form.cuisines.length>1?'disabled':''}>${esc(c)}</button>`}).join('');
+  $('pCuis').innerHTML=[...new Set([...CATS[form.cat].c,...form.cuisines])].map(c=>{const on=form.cuisines.includes(c);return `<button type="button" data-f="u${esc(c)}" data-cu="${esc(c)}" aria-pressed="${on}" ${!on&&form.cuisines.length>1?'disabled':''}><span aria-hidden="true">${cu(c,form.cat)}</span> ${esc(c)}</button>`}).join('');
   $('pPrice').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-f="p${n}" data-pr="${n}" aria-pressed="${form.price===n}" aria-label="Price level ${n} of 4">${price(n)}</button>`).join('');
   if(f)document.querySelector(`#pForm [data-f="${CSS.escape(f)}"]`)?.focus();
 }
@@ -414,20 +450,29 @@ function parseLoc(s){
   const n='(-?\\d{1,3}\\.\\d+)',m=t.match(new RegExp('!3d'+n+'!4d'+n))||t.match(new RegExp('[?&](?:q|query|ll|destination)='+n+',\\s*\\+?'+n))||t.match(new RegExp('@'+n+','+n))||t.match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
   const lat=m&&+m[1],lng=m&&+m[2];return m&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
 }
-function locNote(){const s=$('pLoc').value.trim(),l=parseLoc(s);$('locMsg').textContent=!s?'This puts the pin on your map.':l?'Pin found.':/^https:\/\/(maps\.app\.)?goo\.gl/.test(s)?'Short links open fine but hide the position. For a pin, long-press the spot in Google Maps and paste its coordinates.':'No position in this yet. Paste coordinates to add a pin.'}
-const draft=()=>form&&$('edit').open?{...form,name:$('pName').value,area:$('pArea').value,address:$('pAddr').value,loc:$('pLoc').value,menuUrl:$('pMenu').value,tagText:$('pTags').value,note:$('pNote').value,hours:$('pHours').value}:null;
+// The first web address in some pasted text (phones often share "Name https://…"), always https. '' when empty, null when unusable.
+function webUrl(t){t=String(t||'').trim();if(!t)return '';const m=t.match(/https?:\/\/\S+/i);try{const u=new URL(m?m[0]:'https://'+t);if(!/^https?:$/.test(u.protocol)||!u.hostname.includes('.'))return null;u.protocol='https:';return u.href}catch{return null}}
+function locNote(){const s=$('pLoc').value.trim();$('locMsg').textContent=!s?'No pin yet. In Google Maps, long-press the spot, then paste its coordinates here.':parseLoc(s)?'Pin set.':'That isn’t a position. Paste coordinates, like 22.2988, 114.1722.'}
+function mapNote2(){const s=$('pMap').value.trim(),u=webUrl(s);$('mapMsg').textContent=!s?'Leave it empty and the button searches Google Maps for the name and address.':u===null?'That isn’t a link. Copy it again from Google Maps.':parseLoc(u)?'Link and pin set.':'Link set. It doesn’t show the position, so check the pin below.'}
+const drawLinks=()=>{$('links').innerHTML=form.links.map((l,i)=>`<div class="dish lnk"><input id="lt${i}" data-i="${i}" data-m="t" maxlength="60" value="${esc(l.t)}" placeholder="Instagram, booking…" aria-label="Name of link ${i+1}"><input id="lu${i}" data-i="${i}" data-m="u" inputmode="url" maxlength="2000" value="${esc(l.u)}" placeholder="https://" aria-label="Address of link ${i+1}"><button type="button" data-rl="${i}" aria-label="Remove link ${i+1}">✕</button></div>`).join('');$('linkBtn').hidden=form.links.length>=10};
+const addLink=()=>{form.links.push({t:'',u:''});drawLinks();$('lt'+(form.links.length-1)).focus()};
+const draft=()=>form&&$('edit').open?{...form,name:$('pName').value,area:$('pArea').value,address:$('pAddr').value,loc:$('pLoc').value,map:$('pMap').value,menuUrl:$('pMenu').value,tagText:$('pTags').value,note:$('pNote').value,hours:$('pHours').value}:null;
 async function save(e){
   e.preventDefault();const d=draft();if(!d)return;
   if(!d.name.trim()){$('eErr').textContent='Add a name to save this place.';$('pName').focus();return}
-  const s=d.loc.trim(),l=parseLoc(s);let mu=d.menuUrl.trim();if(mu&&!/^https?:\/\//.test(mu))mu='https://'+mu;mu=mu.replace(/^http:/,'https:');
+  const s=d.loc.trim(),l=parseLoc(s),gm=webUrl(d.map||(/^https?:/.test(s)?s:''));
+  if(gm===null){$('pMap').focus();return toast('The Google Maps link isn’t a web address.')}
+  const ls=(d.links||[]).filter(x=>x.u.trim()||x.t.trim()).map(x=>({t:x.t.trim(),u:webUrl(x.u)})),bl=ls.find(x=>!x.u);if(bl)return toast('Add a web address for “'+(bl.t||'your link')+'”, or remove it.');
+  if(s&&!l&&!/^https?:/.test(s)){$('pLoc').focus();return toast('The pin isn’t a position. Paste coordinates or clear the box.')}
+  let mu=d.menuUrl.trim();if(mu&&!/^https?:\/\//.test(mu))mu='https://'+mu;mu=mu.replace(/^http:/,'https:');
   const old=S.places.find(p=>p.id===d.id),id=d.id||newId();
-  const out={name:d.name.trim(),cat:d.cat,cuisines:d.cuisines,area:d.area.trim(),address:d.address.trim(),price:d.price,tags:[...new Set(d.tagText.split(',').map(t=>t.trim()).filter(Boolean))],menu:d.menu.filter(m=>m.d.trim()).map(m=>({d:m.d.trim(),p:m.p.trim(),m:!!m.m})),menuUrl:mu,mapUrl:/^https:\/\//.test(s)?s:'',note:d.note.trim(),hours:d.hours.trim(),lat:l?l.lat:null,lng:l?l.lng:null,by:old?.by??S.me,at:old?.at||Date.now()};
+  const out={name:d.name.trim(),cat:d.cat,cuisines:d.cuisines,area:d.area.trim(),address:d.address.trim(),price:d.price,tags:[...new Set(d.tagText.split(',').map(t=>t.trim()).filter(Boolean))],menu:d.menu.filter(m=>m.d.trim()).map(m=>({d:m.d.trim(),p:m.p.trim(),m:!!m.m})),menuUrl:mu,mapUrl:gm,links:ls,note:d.note.trim(),hours:d.hours.trim(),lat:l?l.lat:null,lng:l?l.lng:null,by:old?.by??S.me,at:old?.at||Date.now()};
   if(old?.example)out.example=true;
   $('eSave').disabled=true;
   try{await db.doc('places/'+id).set(out);form=null;$('edit').close();fitted=false;toast('Saved '+out.name);render()}catch(x){fail(x)}finally{$('eSave').disabled=false}
 }
 function delBtnReset(){$('delBtn').textContent='Delete place';$('delBtn').dataset.sure=''}
-async function removePlaces(ids){for(const id of ids){for(const c of S.coms.filter(c=>c.place===id))await db.doc('comments/'+c.id).delete();await db.doc('places/'+id).delete()}}
+async function removePlaces(ids){for(const id of ids){for(const x of store?picsOf(id):[])await store.remove(x);for(const c of S.coms.filter(c=>c.place===id))await db.doc('comments/'+c.id).delete();await db.doc('places/'+id).delete()}}
 
 async function examples(){
   const o=S.pos||{lat:51.5,lng:-.12},mk=(name,cat,cuisines,area,y,x,pr,tags,menu,note)=>({name,cat,cuisines,area,lat:o.lat+y,lng:o.lng+x,price:pr,tags,menu:menu.map(([d,p,m])=>({d,p,m:!!m})),note,address:'',menuUrl:'',mapUrl:'',by:S.me,at:Date.now(),example:true});
@@ -439,7 +484,7 @@ let hkList=null;
 const loadHk=()=>hkList||=fetch('hk-places.json').then(r=>{if(!r.ok)throw Error('places '+r.status);return r.json()}).then(a=>a.map(([name,c,lat,lng,addr])=>({name,lat,lng,addr,cat:Object.keys(CATS)[c],key:norm(name),all:norm(name+addr)}))).catch(e=>{hkList=null;throw e});
 function pick(h,keep){
   if(!keep||!$('pName').value.trim())$('pName').value=h.name;if(!keep||!$('pAddr').value.trim())$('pAddr').value=h.addr;if(h.area&&!$('pArea').value.trim())$('pArea').value=h.area;
-  $('pLoc').value=h.lat+', '+h.lng;if(h.cat&&h.cat!==form.cat&&!form.id&&!form.cuisines.length)form.cat=h.cat;$('hits').replaceChildren();drawForm();locNote();
+  $('pLoc').value=h.lat+', '+h.lng;if(!keep){$('pMap').value='';mapNote2()}if(h.cat&&h.cat!==form.cat&&!form.id&&!form.cuisines.length)form.cat=h.cat;$('hits').replaceChildren();drawForm();locNote();
 }
 function showHits(hs,keep,lead){
   $('hits').replaceChildren();if(!hs.length){$('hits').textContent='Nothing found. Fill in the details below instead.';return}
@@ -515,7 +560,10 @@ $('near').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id===
 $('addBtn').onclick=$('add2').onclick=()=>openForm();$('exBtn').onclick=examples;
 $('dClose').onclick=()=>$('detail').close();$('detail').onclose=()=>{if(!$('edit').open)S.open=null};
 $('dEdit').onclick=()=>{const p=S.places.find(x=>x.id===S.open);if(p)openForm(p)};
-$('dBody').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;const m=mine(S.open),[t,dk,x]=k.split('-');
+$('dBody').onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;
+  if(k==='fixmap'||k==='addlink'){const p=S.places.find(x=>x.id===S.open);if(!p)return;openForm(p);if(k==='addlink')addLink();else{$('pMap').focus();$('pMap').select()}return}
+  if(k==='addpic')return $('picFile').click();if(k.startsWith('pic-'))return openPic(k.slice(4));
+  const m=mine(S.open),[t,dk,x]=k.split('-');
   if(t==='o'){S.dish=S.dish===dk?null:dk;return renderDetail()}
   if(t==='s'||t==='f'){const p=S.places.find(q=>q.id===S.open),d=dishesOf(p).find(q=>q.k===dk),o=m.d?.[dk]||{};return rateDish(p.id,dk,{n:d.n,r:t==='s'?(o.r===+x?0:+x):o.r||0,f:t==='f'?(o.f===x?'':x):o.f||''})}
   score(S.open,/^r\d$/.test(k)?{r:m.r===+k[1]?0:+k[1],...been(S.open)}:k==='been'?been(S.open):{s:'want'})};
@@ -527,6 +575,7 @@ $('pForm').onclick=e=>{const b=e.target.closest('button');if(!b||!form)return;co
   else if(d.cu){form.cuisines=form.cuisines.includes(d.cu)?form.cuisines.filter(c=>c!==d.cu):[...form.cuisines,d.cu].slice(0,2);drawForm()}
   else if(d.pr){form.price=form.price===+d.pr?0:+d.pr;drawForm()}
   else if(d.must){form.menu[d.must].m=!form.menu[d.must].m;b.setAttribute('aria-pressed',form.menu[d.must].m)}
+  else if(d.rl){form.links.splice(+d.rl,1);drawLinks();$('linkBtn').focus()}
   else if(d.rm){form.menu.splice(+d.rm,1);drawDishes();$('dishBtn').focus()}};
 $('dishes').oninput=e=>{const d=e.target.dataset;form.menu[d.i][d.m]=e.target.value};
 $('dishBtn').onclick=()=>{form.menu.push({d:'',p:'',m:false});drawDishes();$('dish'+(form.menu.length-1)).focus()};
@@ -534,7 +583,9 @@ const own=()=>{const t=$('pOwn').value.trim();if(!t)return;if(form.cuisines.leng
 $('ownBtn').onclick=own;$('pOwn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();own()}};
 $('fillBtn').onclick=()=>fill();$('shotBtn').onclick=()=>$('shots').click();$('shots').onchange=()=>{const f=[...$('shots').files];$('shots').value='';if(f.length)fill(f)};$('fillStop').onclick=()=>filling?.abort();
 $('findBtn').onclick=search;let typing;$('find').oninput=()=>{if(ownMap){clearTimeout(typing);typing=setTimeout(search,200)}};$('pName').onchange=autoPin;$('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
-$('pLoc').oninput=()=>{locNote();const m=$('pLoc').value.match(/\/place\/([^/@]+)/);if(m&&!$('pName').value)try{$('pName').value=decodeURIComponent(m[1].replace(/\+/g,' '))}catch{}};
+$('pLoc').oninput=locNote;
+$('pMap').oninput=()=>{const u=webUrl($('pMap').value),l=u&&parseLoc(u);if(l){$('pLoc').value=l.lat+', '+l.lng;locNote()}const m=u&&u.match(/\/place\/([^/@]+)/);if(m&&!$('pName').value)try{$('pName').value=decodeURIComponent(m[1].replace(/\+/g,' '))}catch{}mapNote2()};
+$('links').oninput=e=>{const d=e.target.dataset;form.links[d.i][d.m]=e.target.value};$('linkBtn').onclick=addLink;
 $('delBtn').onclick=async()=>{const b=$('delBtn'),id=form.id;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete for everyone? Tap again';return}try{S.open=null;await removePlaces([id]);$('edit').close();$('detail').close();toast('Place deleted')}catch(x){fail(x)}};
 
 async function names(){if(!user)return;const ids=[...new Set([...Object.keys(S.scores),...S.coms.map(c=>c.by),...S.places.map(p=>p.by)])].filter(u=>u&&u!==S.me);if(!ids.length)return;const ps=await user.profiles(ids);let ch=false;ids.forEach(u=>{const n=ps[u]?.name||'';if(n!==S.names[u]){S.names[u]=n;ch=true}});if(ch&&S.loaded)render()}
@@ -542,7 +593,7 @@ async function start(saved){
   if(inClaude){[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!db){$('status').textContent='Sign in to Claude to open this map.';return}
     if(user){S.me=await user.id();S.edit=await user.canEdit()!==false;S.write=await user.can('data.write')!==false}
-  }else if(window.PORTAL){const o=await PORTAL.open();db=o.db;user=o.user;S.me=o.me;S.edit=o.edit;S.write=o.write}
+  }else if(window.PORTAL){const o=await PORTAL.open();db=o.db;user=o.user;S.me=o.me;S.edit=o.edit;S.write=o.write;store=o.store}
   else{db=localDb();S.me='me'}
   if(!inClaude){$('want').hidden=true;document.querySelector('#v-tonight .lead').textContent='Set your limits and get three places from your own list.'}
   S.area=pref('area');setupFill().catch(console.error);
@@ -550,6 +601,7 @@ async function start(saved){
   const sub=(c,use)=>db.collection(c).onSnapshot(s=>{use(s.docs);if(!s.metadata.fromCache)got.add(c);if(got.size===3){clearTimeout(timer);const first=!S.loaded;S.loaded=1;render();if(first)ready(saved)}else if(s.docs.length&&S.loaded)render()},e=>{clearTimeout(timer);console.error(e);$('status').hidden=false;$('status').textContent='Your saved places couldn’t be loaded. Reopen this page to try again.'});
   sub('places',d=>S.places=d.map(x=>clean(x.id,x.data())));
   sub('comments',d=>{S.coms=d.map(x=>({...x.data(),id:x.id}));names()});
+  if(store)db.collection('photos').onSnapshot(s=>{S.pics=s.docs.map(x=>({...x.data(),id:x.id}));if(S.open&&S.loaded)renderDetail()},console.error);
   sub('scores',d=>{S.scores=Object.fromEntries(d.map(x=>[x.id,x.data()]));names()});
 }
 function ready(v){
